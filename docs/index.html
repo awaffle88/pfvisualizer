@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PF Visualizer – Weapon Score vs. Range</title>
+<title>Phantom Forces Visualizer</title>
 <style>
   :root { --bg:#fff; --fg:#1c1c1e; --muted:#6b7280; --border:#d1d5db; }
   @media (prefers-color-scheme: dark) {
@@ -64,12 +64,12 @@
 </head>
 <body>
 <header>
-  <h1>PF Visualizer</h1>
-  <p class="sub">Weapon score vs. range</p>
-  <p class="splash">See how two Phantom Forces weapons stack up at every distance. Each gun gets a
-    <b>0&ndash;100 score</b> at every stud, built from time-to-kill, handling, recoil, uptime, kills per mag,
-    wall penetration and more, and the weighting shifts with range. Pick a gun on each side, then
-    <b>hover the graph</b> for the details. The bar along the top shows who leads at each distance.</p>
+  <h1>Phantom Forces Gun Performance Visualizer</h1>
+  <p class="sub">Weapon Score vs. Range</p>
+  <p class="splash">See how two Phantom Forces weapons stack up at distances from 0-300 studs. Each gun gets a
+    <b>0&ndash;100 score</b> at every stud. This score is built from combining an expected time-to-kill based on hit probability, handling, recoil, uptime, kills per mag,
+    wall penetration and more. The weighting shifts with range to represent the qualities preferred at each range (for example, up close prefers TTK, while at range wants firing uptime and recoil). Pick a gun on each side, then
+    <b>hover over the graph</b> for the details. The bar along the top shows which gun is better at each distance.</p>
 </header>
 <div class="layout">
   <aside class="panel a">
