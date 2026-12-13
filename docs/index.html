@@ -19,6 +19,19 @@
   #chart { width:100%; height:68vh; min-height:380px; }
   .hint { font-size:.8rem; color:var(--muted); margin-top:8px; }
   #err { color:#dc2626; }
+
+  /* custom tooltip: one column per gun, side by side */
+  #tip { position:fixed; display:none; z-index:10; pointer-events:none; background:#fffde0; color:#1c1c1e;
+         border:1px solid #d8d2a0; border-radius:8px; padding:12px 16px; font-size:.85rem; line-height:1.55;
+         box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:calc(100vw - 16px); }
+  #tip .range { font-weight:600; margin-bottom:8px; }
+  #tip .cols { display:flex; gap:28px; }
+  #tip .col { min-width:230px; max-width:290px; }
+  #tip .name { font-weight:700; margin-bottom:4px; }
+  #tip .r { display:flex; justify-content:space-between; gap:16px; }
+  #tip .l { color:#555; }
+  #tip .v { font-weight:600; text-align:right; }
+  #tip .better { color:#15803d; } #tip .worse { color:#b91c1c; } #tip .same { color:#555; }
 </style>
 </head>
 <body>
@@ -28,8 +41,9 @@
   <label>Gun B <select id="selB"></select></label>
 </div>
 <div id="chart"></div>
-<p class="hint">Hover the mouse over a score line for raw stats. Hover the bar at the top for a head-to-head comparison
-. The color of the bar is of whichever gun scores higher, and gray if they tie.</p>
+<div id="tip"></div>
+<p class="hint">Hover a score line for raw stats. Hover the bar at the top for a head-to-head comparison
+(bar color = whichever gun scores higher; gray = tie).</p>
 <p id="err"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
@@ -45,7 +59,7 @@ const fmts = {
   g:   v => String(+v.toPrecision(6)),
 };
 
-// [label, stat key, lower is better, format, tie tolerance]  (order = tooltip order)
+// [label, stat key, lower is better, format, tie tolerance]  (order = comparison order)
 const COMPARE = [
   ['worst case ttk', 'worst_ttk',       true,  's',   0.0005],
   ['best case ttk',  'best_ttk',        true,  's',   0.0005],
@@ -59,90 +73,132 @@ const COMPARE = [
   ['raw damage',     'raw_damage',      false, 'd2',  0.005],
 ];
 
-// [label, stat key, format]  shown when hovering a score line
-const RAW = [
-  ['expected ttk','ttk','s'], ['best case ttk','best_ttk','s'], ['worst case ttk','worst_ttk','s'],
-  ['recoil','recoil','g'], ['handling','handling','g'], ['uptime','uptime','pct'],
-  ['kills per mag','kills_per_mag','d1'], ['wall pen','wall_pen','g'],
-  ['muzzle velocity','muzzle_velocity','g'], ['raw damage','raw_damage','d2'],
-  ['expected stk','expected_stk','d2'], ['head damage','head_damage','d2'],
-  ['torso damage','torso_damage','d2'], ['limb damage','limb_damage','d2'],
-  ['rpm','rpm','g'], ['mag size','mag_size','g'],
-];
-
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-let DATA, byId = {};
+let DATA, byId = {}, CUR = { A: null, B: null }, lastStud = null, bound = false;
 
-function rawTip(g, s) {
-  const rows = RAW.map(([l, k, f]) => {
-    const v = g.stats[k]?.[s];
-    return v == null ? null : `${l}: ${fmts[f](v)}`;
-  }).filter(Boolean);
-  const sc = g.score[s];
-  return `<b>${esc(g.name)}</b> score: ${sc == null ? 'n/a' : sc.toFixed(1)}<br>` + rows.join('<br>');
+// ---- tooltip content -------------------------------------------------------
+function rawRows(g, s) {
+  const v = k => g.stats[k]?.[s];
+  const j = (vals, fn) => vals.map(x => (x == null ? 'n/a' : fn(x))).join(' / ');
+  const stk = [v('expected_stk'), g.stk_lowest, g.stk_highest];
+  return [
+    ['RPM',                          j([v('rpm')], fmts.g)],
+    ['Mag size',                     j([v('mag_size')], fmts.g)],
+    ['TTK (exp / best / worst)',     j([v('ttk'), v('best_ttk'), v('worst_ttk')], fmts.s)],
+    ['STK (exp / lowest / highest)',     j(stk, fmts.d2)],
+    ['Recoil',                       j([v('recoil')], x => fmts.g(x) + ' / 10')],
+    ['Handling',                     j([v('handling')], x => fmts.g(x) + ' / 5')],
+    ['Uptime',                       j([v('uptime')], fmts.pct)],
+    ['Kills per mag (expected)',     j([v('kills_per_mag')], fmts.d1)],
+    ['Wall pen',                     j([v('wall_pen')], fmts.g)],
+    ['Head / torso / limb damage',   j([v('head_damage'), v('torso_damage'), v('limb_damage')], fmts.d2)],
+  ];
+}
+
+const scoreOf = (g, s) => (g.score[s] == null ? 'n/a' : g.score[s].toFixed(1));
+
+function rawCol(g, s) {
+  const rows = rawRows(g, s).map(([l, val]) =>
+    `<div class="r"><span class="l">${l}</span><span class="v">${val}</span></div>`).join('');
+  return `<div class="col"><div class="name">${esc(g.name)} · score ${scoreOf(g, s)}</div>${rows}</div>`;
 }
 
 function cmpLines(a, b, s) {
   return COMPARE.map(([l, k, lowerBetter, f, tol]) => {
     const va = a.stats[k]?.[s], vb = b.stats[k]?.[s];
-    if (va == null || vb == null) return `${l}: n/a (can't kill)`;
-    if (Math.abs(va - vb) <= tol) return `same ${l}`;
+    if (va == null || vb == null) return `<div class="same">${l}: n/a (can't kill)</div>`;
+    if (Math.abs(va - vb) <= tol) return `<div class="same">same ${l}</div>`;
     const better = lowerBetter ? va < vb : va > vb;
-    return `${better ? 'better' : 'worse'} ${l} (${fmts[f](va)} vs ${fmts[f](vb)})`;
+    return `<div class="${better ? 'better' : 'worse'}">${better ? 'better' : 'worse'} ${l} ` +
+           `(${fmts[f](va)} vs ${fmts[f](vb)})</div>`;
+  }).join('');
+}
+
+function cmpCol(a, b, s) {
+  return `<div class="col"><div class="name">${esc(a.name)} · score ${scoreOf(a, s)}</div>${cmpLines(a, b, s)}</div>`;
+}
+
+function tipHTML(kind, s) {
+  const { A, B } = CUR;
+  const body = kind === 'cmp'
+    ? cmpCol(A, B, s) + cmpCol(B, A, s)
+    : rawCol(A, s) + (B ? rawCol(B, s) : '');
+  return `<div class="range">Range: ${s} studs</div><div class="cols">${body}</div>`;
+}
+
+// ---- tooltip placement ------------------------------------------------------
+function showTip(html, cx, cy) {
+  const tip = $('tip');
+  tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight, m = 8;
+  let x = cx + 16; if (x + w > innerWidth - m) x = Math.max(m, cx - w - 16);
+  let y = cy + 16; if (y + h > innerHeight - m) y = Math.max(m, innerHeight - h - m);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() {
+  $('tip').style.display = 'none';
+  if (lastStud !== null) { lastStud = null; Plotly.relayout('chart', { shapes: [] }); }
+}
+
+function bindHover() {
+  const gd = $('chart');
+  gd.on('plotly_hover', ev => {
+    const p = ev.points[0], kind = p.data.meta;
+    if (!kind) return;
+    const s = kind === 'cmp' ? Math.floor(p.x) : Math.round(p.x);
+    if (s !== lastStud) {
+      lastStud = s;
+      Plotly.relayout(gd, { shapes: [{ type: 'line', x0: s, x1: s, y0: 0, y1: 1, yref: 'paper',
+        line: { width: 1, dash: 'dash', color: getComputedStyle(document.body).color } }] });
+    }
+    showTip(tipHTML(kind, s), ev.event.clientX, ev.event.clientY);
   });
+  gd.on('plotly_unhover', hideTip);
 }
 
-function cmpTip(a, b, s) {
-  const sc = g => (g.score[s] == null ? 'n/a' : g.score[s].toFixed(1));
-  return `Range: ${s} studs<br><br>` +
-    `<b>${esc(a.name)}</b> score: ${sc(a)}<br>${cmpLines(a, b, s).join('<br>')}<br><br>` +
-    `<b>${esc(b.name)}</b> score: ${sc(b)}<br>${cmpLines(b, a, s).join('<br>')}`;
-}
-
+// ---- chart ---------------------------------------------------------------------
 function draw() {
   const A = byId[$('selA').value], B = byId[$('selB').value] || null;
+  CUR = { A, B };
   const X = DATA.x_max, xs = [...Array(X + 1).keys()];
   const guns = B ? [A, B] : [A];
   const cols = [COLORS.a, COLORS.b];
-  const rawText = xs.map(s => `Range: ${s} studs<br><br>` + guns.map(g => rawTip(g, s)).join('<br><br>'));
 
   const traces = guns.map((g, i) => ({
-    x: xs, y: g.score, mode: 'lines', name: g.name, line: { width: 5, color: cols[i] },
-    text: rawText, hovertemplate: '%{text}<extra></extra>',
+    x: xs, y: g.score, mode: 'lines', name: g.name, meta: 'raw', hoverinfo: 'none',
+    line: { width: 5, color: cols[i] },
   }));
 
   if (B) {
     const segs = { a: { x: [], y: [] }, b: { x: [], y: [] }, tie: { x: [], y: [] } };
-    const ax = [], ay = [], at = [];
+    const ax = [], ay = [];
     for (let s = 0; s < X; s++) {
       const sa = A.score[s], sb = B.score[s];
       if (sa == null || sb == null) continue;
       const k = Math.abs(sa - sb) <= TIE_MARGIN ? 'tie' : (sa > sb ? 'a' : 'b');
       segs[k].x.push(s, s + 1, null); segs[k].y.push(INDICATOR_Y, INDICATOR_Y, null);
-      ax.push(s + 0.5); ay.push(INDICATOR_Y); at.push(cmpTip(A, B, s));
+      ax.push(s + 0.5); ay.push(INDICATOR_Y);
     }
     for (const k of ['a', 'b', 'tie']) {
       traces.push({ x: segs[k].x, y: segs[k].y, mode: 'lines', showlegend: false, hoverinfo: 'skip',
                     line: { width: 10, color: COLORS[k] } });
     }
     // near-invisible anchors so hovering the bar triggers the comparison tooltip
-    traces.push({ x: ax, y: ay, mode: 'markers', showlegend: false, text: at,
-                  hovertemplate: '%{text}<extra></extra>',
+    traces.push({ x: ax, y: ay, mode: 'markers', showlegend: false, meta: 'cmp', hoverinfo: 'none',
                   marker: { size: 16, color: COLORS.tie, opacity: 0.01 } });
   }
 
   const css = getComputedStyle(document.body);
   const fg = css.color, grid = css.getPropertyValue('--border');
+  lastStud = null; hideTip();
   Plotly.react('chart', traces, {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: fg },
-    margin: { t: 20, r: 20, b: 50, l: 55 },
-    xaxis: { title: 'Range (studs)', range: [0, X], gridcolor: grid, showspikes: true,
-             spikemode: 'across', spikethickness: 1, spikedash: 'dash', spikecolor: fg, spikesnap: 'cursor' },
+    margin: { t: 20, r: 20, b: 50, l: 55 }, shapes: [],
+    xaxis: { title: 'Range (studs)', range: [0, X], gridcolor: grid },
     yaxis: { title: 'Score (0–100)', range: [0, 105], gridcolor: grid },
     legend: { orientation: 'h', y: -0.18 }, hovermode: 'closest',
-    hoverlabel: { align: 'left', bgcolor: 'rgba(255,255,170,0.97)', font: { color: '#1c1c1e' } },
-  }, { responsive: true });
+  }, { responsive: true }).then(() => { if (!bound) { bound = true; bindHover(); } });
 
   location.hash = `a=${A.id}` + (B ? `&b=${B.id}` : '');
 }

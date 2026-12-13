@@ -1,3 +1,9 @@
+"""Precompute every gun's score curve (studs 0..X_MAX) into docs/data.json.
+
+Run from the project root:  python export_data.py
+The static site (docs/index.html) loads that JSON, so re-run this whenever
+your CSVs, weights or scoring code change, then commit and push.
+"""
 import json
 import math
 from pathlib import Path
@@ -20,8 +26,19 @@ def num(v, nd=4):
     return round(v, nd) if math.isfinite(v) else None
 
 
+def stk_inputs(data: dict, gid):
+    """Return (damage_ranges DataFrame, multis dict) for a gun.
+
+    ADJUST ME: the keys below are guesses. Point this at wherever your loader
+    keeps a gun's damage-range table and its hit multipliers.
+    """
+    info = data_loader.get_gun_info(data, gid)
+    return info["damage_ranges"], info["multis"]
+
+
 def export_gun(data: dict, gun: dict) -> dict:
     gid = gun["gun_id"]
+    ranges, multis = stk_inputs(data, gid)
     score, stats, cats = [], {}, {}
     for x in range(X_MAX + 1):
         g = scorer.build_gun(data, gid, x)
@@ -42,6 +59,8 @@ def export_gun(data: dict, gun: dict) -> dict:
         "id": gid,
         "name": gun.get("gun_name", gid),
         "category": gun.get("category"),
+        "stk_lowest": calculator.lowest_stk(ranges, multis),
+        "stk_highest": calculator.highest_stk(ranges, multis),
         "score": score,
         "stats": drop_empty(stats),
         "cats": drop_empty(cats),
