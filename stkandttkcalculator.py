@@ -80,6 +80,21 @@ def lowest_stk(damage_ranges: pd.DataFrame, multis: dict,
     head_multi = hit_profile(multis)["H"]
     return math.ceil(max_health / (best_damage * head_multi))
 
+def highest_stk(damage_ranges: pd.DataFrame, multis: dict,
+                max_health: int = DEFAULT_MAX_HEALTH) -> int:
+    """
+    Highest theoretical STK across all ranges assuming minimum base damage
+    and every shot landing on the lowest-multiplier body part.
+    """
+    if damage_ranges.empty:
+        raise ValueError("No damage ranges provided.")
+    worst_damage = min(damage_ranges["damage_start"].min(), damage_ranges["damage_end"].min())
+    profile = hit_profile(multis)
+    lowest_multi = min(profile[k] for k in ("H", "T", "L") if k in profile)
+    if worst_damage * lowest_multi <= 0:
+        raise ValueError("Non-positive damage; STK is undefined.")
+    return math.ceil(max_health / (worst_damage * lowest_multi))
+
 
 def stk_at_range(damage: float, profile: dict, max_health: int = DEFAULT_MAX_HEALTH) -> dict:
     """
