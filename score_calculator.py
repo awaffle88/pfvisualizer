@@ -367,7 +367,7 @@ def score_weapon(
     weights: dict[str, float],
     transitions: dict = ttkcalc.DEFAULT_TRANSITIONS,
 ) -> dict:
-    """Calculate all category scores and the overall weapon score."""
+    """Calculate category scores, raw stats, and the overall weapon score."""
     stk_probs = ttkcalc.calculate_stk_probabilities(
         gun["damage"],
         gun["damage_profile"],
@@ -375,50 +375,165 @@ def score_weapon(
     )
     e_stk = ttkcalc.expected_stk(stk_probs)
     e_ttk = ttkcalc.expected_ttk(stk_probs, gun["rpm"])
+    fast_ttk = ttkcalc.best_ttk(gun["damage"], gun["damage_profile"], gun["rpm"])
+    slow_ttk = ttkcalc.worst_ttk(gun["damage"], gun["damage_profile"], gun["rpm"])
 
-    ttk = ttk_to_points(e_ttk)
-    bounds = ttk_bounds_score(gun["damage"], gun["damage_profile"], gun["rpm"])
-
-    recoil = recoil_score(gun["recoil_rating"])
-    handling = handling_score(gun["handling_rating"])
-
-    uptime = uptime_score(
-        calculate_uptime(
-            gun["mag_size"],
-            gun["rpm"],
-            gun["tactical_reload"],
-            gun["empty_reload"],
-        )
+    raw_uptime = calculate_uptime(
+        gun["mag_size"],
+        gun["rpm"],
+        gun["tactical_reload"],
+        gun["empty_reload"],
     )
-    kpm = kills_per_mag_score(kills_per_mag(gun["mag_size"], e_stk))
-
-    wall_pen = wall_pen_score(gun["wall_pen"])
-    muzzle_velocity = muzzle_velocity_score(gun["muzzle_velocity"])
-
+    raw_kpm = kills_per_mag(gun["mag_size"], e_stk)
     expected_dmg = expected_damage_from_transitions(
         gun["damage"],
         gun["damage_profile"],
         transitions=transitions,
     )
-    raw_damage = raw_damage_score(expected_dmg)
+
+    base_dmg = gun["damage"]
+    profile = gun["damage_profile"]
+    raw_stats = {
+        "ttk": e_ttk,
+        "ttk_bounds": (fast_ttk, slow_ttk),
+        "recoil": gun["recoil_rating"],
+        "handling": gun["handling_rating"],
+        "uptime": raw_uptime,
+        "kills_per_mag": raw_kpm,
+        "wall_pen": gun["wall_pen"],
+        "muzzle_velocity": gun["muzzle_velocity"],
+        "raw_damage": expected_dmg,
+        # Helpful context fields
+        "base_damage": base_dmg,
+        "head_damage": base_dmg * profile["H"],
+        "torso_damage": base_dmg * profile.get("T", profile["L"]),
+        "limb_damage": base_dmg * profile["L"],
+        "expected_stk": e_stk,
+        "rpm": gun["rpm"],
+        "mag_size": gun["mag_size"],
+        "tactical_reload": gun["tactical_reload"],
+        "empty_reload": gun["empty_reload"],
+    }
 
     categories = {
-        "ttk": ttk,
-        "ttk_bounds": bounds,
-        "recoil": recoil,
-        "handling": handling,
-        "uptime": uptime,
-        "kills_per_mag": kpm,
-        "wall_pen": wall_pen,
-        "muzzle_velocity": muzzle_velocity,
-        "raw_damage": raw_damage,
+        "ttk": ttk_to_points(e_ttk),
+        "ttk_bounds": ttk_bounds_score(gun["damage"], gun["damage_profile"], gun["rpm"]),
+        "recoil": recoil_score(gun["recoil_rating"]),
+        "handling": handling_score(gun["handling_rating"]),
+        "uptime": uptime_score(raw_uptime),
+        "kills_per_mag": kills_per_mag_score(raw_kpm),
+        "wall_pen": wall_pen_score(gun["wall_pen"]),
+        "muzzle_velocity": muzzle_velocity_score(gun["muzzle_velocity"]),
+        "raw_damage": raw_damage_score(expected_dmg),
     }
 
     return {
         "score": aggregate_score(categories, weights),
         "categories": categories,
+        "raw_stats": raw_stats,
     }
 
+
+def format_raw_category_rows(result: dict, weights: dict[str, float] | None = None) -> list[str]:
+    """Return formatted lines pairing each weighted category's raw stat with its 0–100 score."""
+    raw = result["raw_stats"]
+    cats = result["categories"]
+    fast_ttk, slow_ttk = raw["ttk_bounds"]
+
+    entries = [
+        ("ttk",             "Expected TTK",   f"{raw['ttk']:.3f}s ({raw['expected_stk']:.2f} eSTK)"),
+        ("ttk_bounds",      "TTK Bounds",     f"{fast_ttk:.3f}s best / {slow_ttk:.3f}s worst"),
+        ("recoil",          "Recoil Rating",  f"{raw['recoil']:.2f} / 10"),
+        ("handling",        "Handling",       f"{raw['handling']:.2f} / 5"),
+        ("uptime",          "Uptime",         f"{raw['uptime'] * 100:.1f}% ({raw['tactical_reload']:.1f}s / {raw['empty_reload']:.1f}s reload)"),
+        ("kills_per_mag",   "Kills / Mag",    f"{raw['kills_per_mag']:.2f} kills ({raw['mag_size']} rnds)"),
+        ("wall_pen",        "Wall Pen",       f"{raw['wall_pen']:.2f} studs"),
+        ("muzzle_velocity", "Muzzle Vel.",    f"{raw['muzzle_velocity']:.0f} studs/s"),
+        ("raw_damage",      "Expected Dmg",   f"{raw['raw_damage']:.1f} dmg (base {raw['base_damage']:.1f})"),
+    ]
+
+    lines = []
+    for key, label, raw_str in entries:
+        w_str = f" [w={weights[key]:g}]" if weights and key in weights else ""
+        lines.append(f"  {label:<15}: {raw_str:<34} (score: {cats[key]:5.1f}{w_str})")
+    return lines
+
+
+def format_weapon_report(
+    gun: dict,
+    distance: float,
+    result: dict,
+    weights: dict[str, float] | None = None,
+) -> str:
+    """Pretty-print overall score and granular raw stats for CLI or inspection."""
+    header = (
+        f"{gun['gun_name']} @ {distance:.0f} studs  |  "
+        f"Overall Score: {result['score']:.2f} / 100"
+    )
+    divider = "-" * len(header)
+    body = "\n".join(format_raw_category_rows(result, weights=weights))
+    return f"{header}\n{divider}\n{body}"
+
+
+def format_hover_tooltip(
+    gun: dict,
+    result: dict,
+    weights: dict[str, float] | None = None,
+) -> str:
+    """Compact multi-line block for mplcursors tooltips showing H/T/L damage and raw stats."""
+    raw = result["raw_stats"]
+    fast_ttk, slow_ttk = raw["ttk_bounds"]
+    return (
+        f"{gun['gun_name']} — Overall: {result['score']:.2f}\n"
+        f"  eTTK: {raw['ttk']:.3f}s ({raw['expected_stk']:.2f} eSTK) | {fast_ttk:.3f}s best –{slow_ttk:.3f}s worst\n"
+        f"  DMG(H/T/L): {raw['head_damage']:.1f} / {raw['torso_damage']:.1f} / {raw['limb_damage']:.1f} ({raw['raw_damage']:.1f} eDMG)\n"
+        f"  MV: {raw['muzzle_velocity']:.0f} studs/s | Pen: {raw['wall_pen']:.2f} studs\n"
+        f"  Recoil: {raw['recoil']:.1f}/10 | Handling: {raw['handling']:.1f}/5\n"
+        f"  Uptime: {raw['uptime'] * 100:.1f}% | Kills/Mag: {raw['kills_per_mag']:.2f} ({raw['mag_size']} rnds)"
+    )
+
+CATEGORY_ADVANTAGE_LABELS = {
+    "ttk": "better expected TTK",
+    "ttk_bounds": "better TTK ceiling/floor",
+    "recoil": "better recoil",
+    "handling": "better handling",
+    "uptime": "better uptime",
+    "kills_per_mag": "more kills per mag",
+    "wall_pen": "better wall penetration",
+    "muzzle_velocity": "faster muzzle velocity",
+    "raw_damage": "higher per-shot damage",
+}
+
+
+def format_comparison_tooltip(
+    gun1: dict,
+    res1: dict,
+    gun2: dict,
+    res2: dict,
+    distance: int,
+    min_score_diff: float = 1.5,
+) -> str:
+    """Format a head-to-head comparison tooltip listing each gun's category advantages."""
+    adv1, adv2 = [], []
+    for key in CATEGORY_ORDER:
+        s1 = res1["categories"][key]
+        s2 = res2["categories"][key]
+        label = CATEGORY_ADVANTAGE_LABELS[key]
+        if s1 - s2 >= min_score_diff:
+            adv1.append(f"  • {label} ({s1:.0f} vs {s2:.0f})")
+        elif s2 - s1 >= min_score_diff:
+            adv2.append(f"  • {label} ({s2:.0f} vs {s1:.0f})")
+
+    block1 = "\n".join(adv1) if adv1 else "  • no major category advantages"
+    block2 = "\n".join(adv2) if adv2 else "  • no major category advantages"
+
+    return (
+        f"Range: {distance} studs\n\n"
+        f"{gun1['gun_name']} — Score: {res1['score']:.2f}\n"
+        f"{block1}\n\n"
+        f"{gun2['gun_name']} — Score: {res2['score']:.2f}\n"
+        f"{block2}"
+    )
 
 if __name__ == "__main__":
     data = data_loader.load_all("data")

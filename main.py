@@ -1,3 +1,5 @@
+import math
+
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 import mplcursors
@@ -7,6 +9,23 @@ import stkandttkcalculator as calculator
 import score_calculator as scorer
 
 X_MAX = 300  # furthest range (studs) to graph
+
+# (label, getter(res) -> value, lower_is_better, unit, tie tolerance)
+# res is the dict returned by scorer.score_weapon(); raw values live in res["raw_stats"].
+# ttk_bounds is (best, worst). Order here is the order lines appear in the tooltip.
+# unit: "s" seconds (3 dp), "%" fraction shown as percent (1 dp), "1dp" 1 decimal, "2dp" at most 2 decimals.
+COMPARE_METRICS = [
+    ("worst case ttk", lambda r: r["raw_stats"]["ttk_bounds"][1], True,  "s", 0.0005),
+    ("best case ttk",  lambda r: r["raw_stats"]["ttk_bounds"][0], True,  "s", 0.0005),
+    ("expected ttk",   lambda r: r["raw_stats"]["ttk"],           True,  "s", 0.0005),
+    ("handling",       lambda r: r["raw_stats"]["handling"],      False, "",  1e-9),
+    ("recoil",          lambda r: r["raw_stats"]["recoil"],          False, "",    1e-9),
+    ("uptime",          lambda r: r["raw_stats"]["uptime"],          False, "%",   0.005),   # fraction -> percent, 1 dp
+    ("kills per mag",   lambda r: r["raw_stats"]["kills_per_mag"],   False, "1dp", 0.05),
+    ("wall pen",        lambda r: r["raw_stats"]["wall_pen"],        False, "",    1e-9),
+    ("muzzle velocity", lambda r: r["raw_stats"]["muzzle_velocity"], False, "",    1e-9),
+    ("raw damage",      lambda r: r["raw_stats"]["raw_damage"],      False, "2dp", 0.005),  # at most 2 dp
+]
 
 
 def sample_score_curve(data: dict, gun_id, transitions: dict = calculator.DEFAULT_TRANSITIONS):
@@ -23,6 +42,56 @@ def sample_score_curve(data: dict, gun_id, transitions: dict = calculator.DEFAUL
     return xs, ys, results
 
 
+def _fmt_metric(v, unit: str) -> str:
+    if unit == "s":
+        return f"{v:.3f}s"
+    if unit == "%":
+        return f"{v * 100:.1f}%"
+    if unit == "1dp":
+        return f"{v:.1f}"
+    if unit == "2dp":
+        return f"{round(v, 2):g}"  # at most 2 decimals, no trailing zeros
+    return f"{v:g}"
+
+
+def _safe_get(getter, res):
+    """Return the metric value, or None if missing / not a finite number."""
+    try:
+        v = getter(res)
+    except (KeyError, IndexError, TypeError):
+        return None
+    if v is None or not math.isfinite(v):
+        return None
+    return v
+
+
+def comparison_lines(res_a: dict, res_b: dict) -> list:
+    """Lines describing how result A compares to result B (from A's perspective)."""
+    lines = []
+    for label, getter, lower_better, unit, tol in COMPARE_METRICS:
+        va, vb = _safe_get(getter, res_a), _safe_get(getter, res_b)
+        if va is None or vb is None:
+            lines.append(f"{label}: n/a (can't kill)")
+            continue
+        if abs(va - vb) <= tol:
+            lines.append(f"same {label}")
+            continue
+        better = (va < vb) if lower_better else (va > vb)
+        word = "Better" if better else "Worse"
+        lines.append(f"{word} {label} ({_fmt_metric(va, unit)} vs {_fmt_metric(vb, unit)})")
+    return lines
+
+
+def comparison_tooltip(stud, gun_a, res_a, gun_b, res_b) -> str:
+    """Head-to-head tooltip shown when hovering the indicator bar."""
+    text = f"Range: {stud} studs\n\n"
+    text += f"{gun_a['gun_name']} score: {res_a['score']:.1f}\n"
+    text += "\n".join(comparison_lines(res_a, res_b))
+    text += f"\n\n{gun_b['gun_name']} score: {res_b['score']:.1f}\n"
+    text += "\n".join(comparison_lines(res_b, res_a))
+    return text
+
+
 def plot_score(
     data: dict,
     gun_list: list,
@@ -32,6 +101,8 @@ def plot_score(
     """
     Plots overall weapon score across 0..X_MAX studs, coloring segments by
     whichever weapon leads at that distance, with interactive mplcursors hover.
+    Hovering a score line shows raw stats; hovering the indicator bar shows a
+    head-to-head comparison of the first two guns.
     """
     ax = plt.gca()
 
@@ -48,7 +119,8 @@ def plot_score(
         lines.append((line, gun))
 
     # Color each 1-stud segment by whichever gun has the higher score at that range
-    INDICATOR_Y = 3.0  # Pinned near the bottom of the 0–105 y-axis
+    INDICATOR_Y = 97.0  # Pinned near the top of the 0–105 y-axis
+    indicator_artists = []
 
     if len(gun_list) >= 2:
         id1, id2 = gun_list[0]["gun_id"], gun_list[1]["gun_id"]
@@ -70,7 +142,9 @@ def plot_score(
             )
 
         for color, segs in indicator_segments.items():
-            ax.add_collection(LineCollection(segs, colors=color, linewidths=6))
+            lc = LineCollection(segs, colors=color, linewidths=6)
+            ax.add_collection(lc)
+            indicator_artists.append(lc)
 
     ax.set_xlabel("Range (studs)")
     ax.set_ylabel("Score (0–100)")
@@ -79,34 +153,29 @@ def plot_score(
     ax.set_ylim(0, 105)
     ax.legend()
 
-    cursor = mplcursors.cursor([line for line, _ in lines], hover=True)
+    hoverable = [line for line, _ in lines] + indicator_artists
+    cursor = mplcursors.cursor(hoverable, hover=True)
     guide_line = ax.axvline(x=0, linewidth=1, linestyle="--", visible=False)
 
     @cursor.connect("add")
     def on_add(sel):
         x, _ = sel.target
-        stud = max(0, min(X_MAX, round(x)))
         guide_line.set_xdata([x, x])
         guide_line.set_visible(True)
 
-        text = f"Range: {stud} studs\n\n"
-        for _, gun in lines:
-            gid = gun["gun_id"]
-            gun_at_dist, res = details[gid][stud]
-            stk_probs = calculator.calculate_stk_probabilities(
-                gun_at_dist["damage"],
-                gun_at_dist["damage_profile"],
-                transitions=transitions,
-            )
-            e_ttk = calculator.expected_ttk(stk_probs, gun_at_dist["rpm"])
-            cats = res["categories"]
-
-            text += (
-                f"{gun['gun_name']} — Score: {res['score']:.2f}\n"
-                f"  Dmg: {gun_at_dist['damage']:.1f} | eTTK: {e_ttk:.3f}s\n"
-                f"  TTK: {cats['ttk']:.1f} | Recoil: {cats['recoil']:.1f} | Hand: {cats['handling']:.1f}\n"
-                f"  Uptime: {cats['uptime']:.1f} | KPM: {cats['kills_per_mag']:.1f} | Pen: {cats['wall_pen']:.1f} | Vel: {cats['muzzle_velocity']:.1f}\n\n"
-            )
+        if sel.artist in indicator_artists:
+            # Segment [n, n+1] is colored using the scores at stud n
+            stud = max(0, min(X_MAX - 1, int(x)))
+            g1, r1 = details[gun_list[0]["gun_id"]][stud]
+            g2, r2 = details[gun_list[1]["gun_id"]][stud]
+            text = comparison_tooltip(stud, g1, r1, g2, r2)
+        else:
+            stud = max(0, min(X_MAX, round(x)))
+            text = f"Range: {stud} studs\n\n"
+            for _, gun in lines:
+                gid = gun["gun_id"]
+                gun_at_dist, res = details[gid][stud]
+                text += scorer.format_hover_tooltip(gun_at_dist, res) + "\n\n"
 
         sel.annotation.set_text(text.strip())
         plt.gcf().canvas.draw_idle()
@@ -115,7 +184,7 @@ def plot_score(
         was_visible = guide_line.get_visible()
         hovering = False
         if event.inaxes == ax:
-            hovering = any(line.contains(event)[0] for line, _ in lines)
+            hovering = any(a.contains(event)[0] for a in hoverable)
             if hovering:
                 guide_line.set_xdata([event.xdata, event.xdata])
         guide_line.set_visible(hovering)
@@ -125,13 +194,14 @@ def plot_score(
     plt.gcf().canvas.mpl_connect("motion_notify_event", on_mouse_move)
     plt.show()
 
+
 if __name__ == "__main__":
     data = data_loader.load_all("data")
 
     # Replace with any two valid assault rifle gun_ids from your dataset
     GUN_IDS = [
-            "ak12", "g11k2"
-        ]
+        "ak12", "g11k2"
+    ]
 
     gun_list = [data_loader.get_gun_info(data, gid)["gun"] for gid in GUN_IDS]
 

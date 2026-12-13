@@ -1,0 +1,71 @@
+import json
+import math
+from pathlib import Path
+
+import data_loader
+import stkandttkcalculator as calculator
+import score_calculator as scorer
+
+X_MAX = 300
+GUN_IDS = None  # None = every gun in gun_names; or e.g. ["ak12", "g11k2"]
+OUT = Path(__file__).parent / "docs" / "data.json"
+
+
+def num(v, nd=4):
+    """Round to nd places; None for missing / non-numeric / non-finite values."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(v, nd) if math.isfinite(v) else None
+
+
+def export_gun(data: dict, gun: dict) -> dict:
+    gid = gun["gun_id"]
+    score, stats, cats = [], {}, {}
+    for x in range(X_MAX + 1):
+        g = scorer.build_gun(data, gid, x)
+        w = scorer.weights_at_distance(x, scorer.WEIGHTS_BY_DISTANCE)
+        res = scorer.score_weapon(g, w, transitions=calculator.DEFAULT_TRANSITIONS)
+        score.append(num(res["score"]))
+
+        raw = dict(res["raw_stats"])
+        best, worst = raw.pop("ttk_bounds", (None, None))
+        raw["best_ttk"], raw["worst_ttk"] = best, worst
+        for k, v in raw.items():
+            stats.setdefault(k, []).append(num(v))
+        for k, v in res["categories"].items():
+            cats.setdefault(k, []).append(num(v))
+
+    drop_empty = lambda d: {k: v for k, v in d.items() if any(i is not None for i in v)}
+    return {
+        "id": gid,
+        "name": gun.get("gun_name", gid),
+        "category": gun.get("category"),
+        "score": score,
+        "stats": drop_empty(stats),
+        "cats": drop_empty(cats),
+    }
+
+
+def main():
+    data = data_loader.load_all("data")
+    ids = GUN_IDS or data["gun_names"]["gun_id"].tolist()
+
+    guns = []
+    for gid in ids:
+        try:
+            gun = data_loader.get_gun_info(data, gid)["gun"]
+            guns.append(export_gun(data, gun))
+            print(f"ok    {gid}")
+        except Exception as e:  # e.g. guns the scorer can't handle yet
+            print(f"SKIP  {gid}: {type(e).__name__}: {e}")
+
+    OUT.parent.mkdir(exist_ok=True)
+    with open(OUT, "w") as f:
+        json.dump({"x_max": X_MAX, "guns": guns}, f, separators=(",", ":"), allow_nan=False)
+    print(f"\nWrote {len(guns)} guns to {OUT} ({OUT.stat().st_size / 1e6:.2f} MB)")
+
+
+if __name__ == "__main__":
+    main()

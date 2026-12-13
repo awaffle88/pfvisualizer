@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PF Visualizer – Weapon Score vs. Range</title>
+<style>
+  :root { --bg:#fff; --fg:#1c1c1e; --muted:#6b7280; --border:#d1d5db; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181d; --fg:#e8e8ea; --muted:#9ca3af; --border:#3a3f4a; }
+  }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg);
+         font-family:system-ui,-apple-system,Segoe UI,sans-serif; }
+  h1 { font-size:1.25rem; margin:0 0 12px; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+  label { display:flex; flex-direction:column; font-size:.8rem; color:var(--muted); gap:4px; }
+  select { font-size:1rem; padding:6px 8px; min-width:200px; background:var(--bg);
+           color:var(--fg); border:1px solid var(--border); border-radius:6px; }
+  #chart { width:100%; height:68vh; min-height:380px; }
+  .hint { font-size:.8rem; color:var(--muted); margin-top:8px; }
+  #err { color:#dc2626; }
+</style>
+</head>
+<body>
+<h1>Weapon Score vs. Range</h1>
+<div class="controls">
+  <label>Gun A <select id="selA"></select></label>
+  <label>Gun B <select id="selB"></select></label>
+</div>
+<div id="chart"></div>
+<p class="hint">Hover a score line for raw stats. Hover the bar at the top for a head-to-head comparison
+(bar color = whichever gun scores higher; gray = tie).</p>
+<p id="err"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<script>
+const COLORS = { a:'#1f77b4', b:'#ff7f0e', tie:'#9aa0a6' };
+const TIE_MARGIN = 0.25, INDICATOR_Y = 97;
+
+const fmts = {
+  s:   v => v.toFixed(3) + 's',
+  pct: v => (v * 100).toFixed(1) + '%',
+  d1:  v => v.toFixed(1),
+  d2:  v => String(+v.toFixed(2)),
+  g:   v => String(+v.toPrecision(6)),
+};
+
+// [label, stat key, lower is better, format, tie tolerance]  (order = tooltip order)
+const COMPARE = [
+  ['worst case ttk', 'worst_ttk',       true,  's',   0.0005],
+  ['best case ttk',  'best_ttk',        true,  's',   0.0005],
+  ['expected ttk',   'ttk',             true,  's',   0.0005],
+  ['handling',       'handling',        false, 'g',   1e-9],
+  ['recoil',         'recoil',          false, 'g',   1e-9],
+  ['uptime',         'uptime',          false, 'pct', 0.005],
+  ['kills per mag',  'kills_per_mag',   false, 'd1',  0.05],
+  ['wall pen',       'wall_pen',        false, 'g',   1e-9],
+  ['muzzle velocity','muzzle_velocity', false, 'g',   1e-9],
+  ['raw damage',     'raw_damage',      false, 'd2',  0.005],
+];
+
+// [label, stat key, format]  shown when hovering a score line
+const RAW = [
+  ['expected ttk','ttk','s'], ['best case ttk','best_ttk','s'], ['worst case ttk','worst_ttk','s'],
+  ['recoil','recoil','g'], ['handling','handling','g'], ['uptime','uptime','pct'],
+  ['kills per mag','kills_per_mag','d1'], ['wall pen','wall_pen','g'],
+  ['muzzle velocity','muzzle_velocity','g'], ['raw damage','raw_damage','d2'],
+  ['expected stk','expected_stk','d2'], ['head damage','head_damage','d2'],
+  ['torso damage','torso_damage','d2'], ['limb damage','limb_damage','d2'],
+  ['rpm','rpm','g'], ['mag size','mag_size','g'],
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let DATA, byId = {};
+
+function rawTip(g, s) {
+  const rows = RAW.map(([l, k, f]) => {
+    const v = g.stats[k]?.[s];
+    return v == null ? null : `${l}: ${fmts[f](v)}`;
+  }).filter(Boolean);
+  const sc = g.score[s];
+  return `<b>${esc(g.name)}</b> score: ${sc == null ? 'n/a' : sc.toFixed(1)}<br>` + rows.join('<br>');
+}
+
+function cmpLines(a, b, s) {
+  return COMPARE.map(([l, k, lowerBetter, f, tol]) => {
+    const va = a.stats[k]?.[s], vb = b.stats[k]?.[s];
+    if (va == null || vb == null) return `${l}: n/a (can't kill)`;
+    if (Math.abs(va - vb) <= tol) return `same ${l}`;
+    const better = lowerBetter ? va < vb : va > vb;
+    return `${better ? 'better' : 'worse'} ${l} (${fmts[f](va)} vs ${fmts[f](vb)})`;
+  });
+}
+
+function cmpTip(a, b, s) {
+  const sc = g => (g.score[s] == null ? 'n/a' : g.score[s].toFixed(1));
+  return `Range: ${s} studs<br><br>` +
+    `<b>${esc(a.name)}</b> score: ${sc(a)}<br>${cmpLines(a, b, s).join('<br>')}<br><br>` +
+    `<b>${esc(b.name)}</b> score: ${sc(b)}<br>${cmpLines(b, a, s).join('<br>')}`;
+}
+
+function draw() {
+  const A = byId[$('selA').value], B = byId[$('selB').value] || null;
+  const X = DATA.x_max, xs = [...Array(X + 1).keys()];
+  const guns = B ? [A, B] : [A];
+  const cols = [COLORS.a, COLORS.b];
+  const rawText = xs.map(s => `Range: ${s} studs<br><br>` + guns.map(g => rawTip(g, s)).join('<br><br>'));
+
+  const traces = guns.map((g, i) => ({
+    x: xs, y: g.score, mode: 'lines', name: g.name, line: { width: 5, color: cols[i] },
+    text: rawText, hovertemplate: '%{text}<extra></extra>',
+  }));
+
+  if (B) {
+    const segs = { a: { x: [], y: [] }, b: { x: [], y: [] }, tie: { x: [], y: [] } };
+    const ax = [], ay = [], at = [];
+    for (let s = 0; s < X; s++) {
+      const sa = A.score[s], sb = B.score[s];
+      if (sa == null || sb == null) continue;
+      const k = Math.abs(sa - sb) <= TIE_MARGIN ? 'tie' : (sa > sb ? 'a' : 'b');
+      segs[k].x.push(s, s + 1, null); segs[k].y.push(INDICATOR_Y, INDICATOR_Y, null);
+      ax.push(s + 0.5); ay.push(INDICATOR_Y); at.push(cmpTip(A, B, s));
+    }
+    for (const k of ['a', 'b', 'tie']) {
+      traces.push({ x: segs[k].x, y: segs[k].y, mode: 'lines', showlegend: false, hoverinfo: 'skip',
+                    line: { width: 10, color: COLORS[k] } });
+    }
+    // near-invisible anchors so hovering the bar triggers the comparison tooltip
+    traces.push({ x: ax, y: ay, mode: 'markers', showlegend: false, text: at,
+                  hovertemplate: '%{text}<extra></extra>',
+                  marker: { size: 16, color: COLORS.tie, opacity: 0.01 } });
+  }
+
+  const css = getComputedStyle(document.body);
+  const fg = css.color, grid = css.getPropertyValue('--border');
+  Plotly.react('chart', traces, {
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: fg },
+    margin: { t: 20, r: 20, b: 50, l: 55 },
+    xaxis: { title: 'Range (studs)', range: [0, X], gridcolor: grid, showspikes: true,
+             spikemode: 'across', spikethickness: 1, spikedash: 'dash', spikecolor: fg, spikesnap: 'cursor' },
+    yaxis: { title: 'Score (0–100)', range: [0, 105], gridcolor: grid },
+    legend: { orientation: 'h', y: -0.18 }, hovermode: 'closest',
+    hoverlabel: { align: 'left', bgcolor: 'rgba(255,255,170,0.97)', font: { color: '#1c1c1e' } },
+  }, { responsive: true });
+
+  location.hash = `a=${A.id}` + (B ? `&b=${B.id}` : '');
+}
+
+function fillSelect(sel, withNone) {
+  sel.innerHTML = withNone ? '<option value="">(none)</option>' : '';
+  const groups = {};
+  DATA.guns.forEach(g => (groups[g.category || 'Guns'] ||= []).push(g));
+  for (const [cat, list] of Object.entries(groups)) {
+    const og = document.createElement('optgroup'); og.label = cat;
+    list.forEach(g => og.append(new Option(g.name, g.id)));
+    sel.append(og);
+  }
+}
+
+fetch('data.json').then(r => r.json()).then(d => {
+  DATA = d; d.guns.forEach(g => byId[g.id] = g);
+  fillSelect($('selA'), false); fillSelect($('selB'), true);
+  const p = new URLSearchParams(location.hash.slice(1));
+  $('selA').value = byId[p.get('a')] ? p.get('a') : d.guns[0].id;
+  $('selB').value = byId[p.get('b')] ? p.get('b') : (d.guns[1]?.id || '');
+  $('selA').onchange = $('selB').onchange = draw;
+  draw();
+}).catch(e => {
+  $('err').textContent = 'Could not load data.json (' + e.message + '). If you opened this file directly, ' +
+    'serve the folder instead: python -m http.server inside docs/.';
+});
+</script>
+</body>
+</html>
