@@ -69,8 +69,8 @@
   <h1>Phantom Forces Gun Performance Visualizer</h1>
   <p class="sub">Weapon Score vs. Range</p>
   <p class="splash">See how two Phantom Forces weapons stack up at distances from 0-300 studs. Each gun gets a
-    <b>0&ndash;100 score</b> at every stud. This score is built from combining an expected time-to-kill based on hit probability, handling, recoil, uptime, kills per mag,
-    wall penetration and more. The weighting shifts with range to represent the qualities preferred at each range (for example, up close prefers TTK, while at range wants firing uptime and recoil). Pick a gun on each side, then
+    <b>0&ndash;100 score</b> at every stud. This score is built from computing an expected time-to-kill and combining other factors like recoil, handling, firing uptime,
+    and wall penetration. The weighting shifts with range to represent the qualities preferred at each range (ex. up close prefers TTK, while at range wants recoil). Pick a gun on each side, then
     <b>hover over the graph</b> for the details. The bar along the top shows which gun is better at each distance.</p>
 </header>
 <div class="layout">
@@ -85,12 +85,11 @@
   </aside>
 </div>
 <div id="tip"></div>
-<p class="hint">Hover a score line for raw stats. Hover the bar at the top for a head-to-head comparison
-(bar color = whichever gun scores higher; gray = tie).</p>
+<p class="hint">Note: Although factors are always colored at all ranges, the importance of these factors changes with distance. Ex. Having better muzzle velocity up close does not matter as much as it does at range. This is accounted for in the scoring functions.</p>
 
 <section class="roadmap">
   <h2>Roadmap</h2>
-  <p>Subject to change as I figure stuff</p>
+  <p>Subject to change as I figure out stuff</p>
   <ul>
     <li><span class="tag done">Done</span>
       <div class="item"><b>Score vs. range graph</b> <span>– compare two guns across 0–300 studs, with raw stats on hover.</span></div></li>
