@@ -9,13 +9,14 @@
   @media (prefers-color-scheme: dark) {
     :root { --bg:#16181d; --fg:#e8e8ea; --muted:#9ca3af; --border:#3a3f4a; }
   }
-  body { max-width:1500px; margin:0 auto; }
+  body { max-width:1500px; margin:0 auto; padding:16px; background:var(--bg); color:var(--fg);
+       font-family:system-ui,-apple-system,Segoe UI,sans-serif; }
 
-header { margin:0 auto 26px; text-align:center; }
-h1 { font-size:clamp(2rem, 5vw, 3.25rem); line-height:1.05; letter-spacing:-.02em; margin:0 0 6px; }
-.sub { font-size:1.05rem; font-weight:600; color:var(--muted); margin:0 0 10px; }
-.splash { font-size:1rem; line-height:1.55; margin:0 auto; max-width:72ch; text-align:left; color:var(--fg); }
-.splash + .splash { margin-top:.8em; }
+    header { margin:0 auto 26px; text-align:center; }
+    h1 { font-size:clamp(2rem, 5vw, 3.25rem); line-height:1.05; letter-spacing:-.02em; margin:0 0 6px; }
+    .sub { font-size:1.05rem; font-weight:600; color:var(--muted); margin:0 0 10px; }
+    .splash { font-size:1rem; line-height:1.55; margin:0 auto; max-width:72ch; text-align:left; color:var(--fg); }
+    .splash + .splash { margin-top:.8em; }
 .splash b { font-weight:650; }
   :root { --a:#1f77b4; --b:#ff7f0e; }
   .layout { display:grid; grid-template-columns:210px minmax(0,1fr) 210px; gap:16px; align-items:start; }
@@ -89,7 +90,7 @@ h1 { font-size:clamp(2rem, 5vw, 3.25rem); line-height:1.05; letter-spacing:-.02e
 
 <section class="roadmap">
   <h2>Roadmap</h2>
-  <p>Subject to change as I figure stuff out.</p>
+  <p>Subject to change as I figure stuff</p>
   <ul>
     <li><span class="tag done">Done</span>
       <div class="item"><b>Score vs. range graph</b> <span>– compare two guns across 0–300 studs, with raw stats on hover.</span></div></li>
