@@ -3,6 +3,8 @@ ak12,r0,0,70,33,33,Initial Range
 ak12,r1,70,160,33,21,Match
 bren2,r0,0,70,29,29,Initial Range
 bren2,r1,70,150,29,20,Match
+msbsb,r0,0,80,30,30,Initial Range
+msbsb,r1,80,140,30,22,Match
 an94,r0,0,50,30,30,Initial Range
 an94,r1,50,120,30,23,Match
 as_val,r0,0,60,28,28,Initial Range
@@ -37,24 +39,24 @@ ak74,r0,0,70,34,34,Initial Range
 ak74,r1,70,150,34,23,Match
 famas_f1,r0,0,40,31,31,Initial Range
 famas_f1,r1,40,135,31,20,Match
-qbz95,r0,0,60,35,35,Initial Range
-qbz95,r1,60,160,35,23,Match
+qbz95,r0,0,55,35,35,Initial Range
+qbz95,r1,55,150,35,23,Match
 akm,r0,0,60,42,42,Initial Range
 akm,r1,60,130,42,29,Match
-qbz97a,r0,0,60,33,33,Initial Range
-qbz97a,r1,60,150,33,24,Match
+qbz97a,r0,0,55,33,33,Initial Range
+qbz97a,r1,55,140,33,24,Match
 ak103,r0,0,60,38,38,Initial Range
 ak103,r1,60,150,38,27,Match
 tar21,r0,0,70,29,29,Initial Range
 tar21,r1,70,140,29,22,Match
 type_88,r0,0,75,34,34,Initial Range
 type_88,r1,75,135,34,22,Match
-m231,r0,0,30,30,30,Initial Range
-m231,r0,30,140,30,20,Match
-c7a2,r0,0,90,29,29,Initial Range
-c7a2,r1,90,180,29,19,Match
-ak12m,r0,0,55,33,33,Initial Range
-ak12m,r1,55,160,33,23,Match
+m231,r0,0,40,30,30,Initial Range
+m231,r0,40,120,30,20,Match
+c7a2,r0,0,80,29,29,Initial Range
+c7a2,r1,80,160,29,19,Match
+ak12m,r0,0,60,33,33,Initial Range
+ak12m,r1,60,160,33,23,Match
 mac15,r0,0,80,32,32,Initial Range
 mac15,r1,80,160,32,22,Match
 stg44,r0,0,44,44,44,Initial Range
@@ -65,8 +67,8 @@ bren3,r0,0,50,32,32,Initial Range
 bren3,r1,50,170,32,22,Match
 l85a3,r0,0,85,30,30,Initial Range
 l85a3,r1,85,170,30,24,Match
-ak15,r0,0,75,38,38,Initial Range
-ak15,r1,75,145,38,24,Match
+ak15,r0,0,70,38,38,Initial Range
+ak15,r1,70,120,38,24,Match
 spear_lt,r0,0,50,38,33,Initial Range
 spear_lt,r1,50,155,33,28,Match
 vhsd2,r0,0,45,32,32,Initial Range

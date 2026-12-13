@@ -1,6 +1,7 @@
 gun_id,gun_name,type,category,rank
 ak12,AK-12,primary,assault rifle,0
-bren2,VZ.806,primary,assault rifle,0
+bren2,VZ. 806,primary,assault rifle,0
+msbsb,MSBS-B,primary,assault rifle,5
 an94,AN-94,primary,assault rifle,10
 as_val,AS VAL,primary,assault rifle,15
 scarl,MK16 SOCOM,primary,assault rifle,16
@@ -28,9 +29,9 @@ m231,M231,primary,assault rifle,123
 c7a2,C7A2,primary,assault rifle,128
 ak12m,AK-12M,primary,assault rifle,134
 mac15,MAC-15,primary,assault rifle,141
-stg44,StG-44,primary,assault rifle,144
+stg44,STG-44,primary,assault rifle,144
 ia2_ar,IA2 AR,primary,assault rifle,148
-bren3,VZ.808,primary,assault rifle,153
+bren3,VZ. 808,primary,assault rifle,153
 l85a3,L85A3,primary,assault rifle,158
 ak15,AK-15,primary,assault rifle,163
 spear_lt,Spear LT,primary,assault rifle,167
@@ -49,7 +50,7 @@ hk417,M417A2,primary,battle rifle,78
 fal_5063_para,FAL 50.63 Para,primary,battle rifle,89
 henry_4570,Henry 45-70,primary,battle rifle,96
 fal_50,FAL 50.00,primary,battle rifle,107
-bren2_br,VZ.806 BR,primary,battle rifle,129
+bren2_br,VZ. 806 BR,primary,battle rifle,129
 ak308,AK-308,primary,battle rifle,142
 ia2_br,IA2 BR,primary,battle rifle,154
 m7_ngsw,M7 NGSW,primary,battle rifle,165
@@ -62,6 +63,7 @@ c25,C25,primary,carbine,0
 m4a1,M4A1,primary,carbine,0
 g36k,AR36K,primary,carbine,6
 m4,M4,primary,carbine,14
+msbsc,MSBS-C,primary,carbine,22
 l22,L22A2,primary,carbine,28
 ak12u,AK-12U,primary,carbine,35
 groza1,Groza-1,primary,carbine,42
@@ -106,7 +108,7 @@ scar_ssr,MK20 SSR,primary,dmr,85
 r10_22,R-10/22,primary,dmr,102
 saiga_sar,Saiga SAR,primary,dmr,106
 svk12,SVK-12,primary,dmr,116
-bren_2_pps,VZ.806 PPS,primary,dmr,135
+bren_2_pps,VZ. 806 PPS,primary,dmr,135
 uar_a3m2,UAR A3M2,primary,dmr,156
 regulator,Regulator,primary,dmr,166
 m28_gdmr,M28 GDMR,primary,dmr,182
@@ -139,7 +141,7 @@ mg42,MG42,primary,lmg,242
 reapr338,REAPR-338,primary,lmg,266
 kordr,Kord-R,primary,lmg,362
 mp5k,SMX-9K,primary,pdw,0
-ump45,PDX-45,primary,pdw,5
+ump45,PDX-45,primary,pdw,4
 g36c,AR36C,primary,pdw,7
 mp7,X46A2,primary,pdw,9
 mac10,MAC-10,primary,pdw,23

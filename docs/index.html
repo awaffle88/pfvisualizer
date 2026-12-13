@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,6 +33,18 @@
   #tip .l { color:#555; }
   #tip .v { font-weight:600; text-align:right; }
   #tip .better { color:#15803d; } #tip .worse { color:#b91c1c; } #tip .same { color:#555; }
+  /* roadmap */
+  .roadmap { margin-top:28px; padding-top:16px; border-top:1px solid var(--border); max-width:760px; }
+  .roadmap h2 { font-size:1.05rem; margin:0 0 4px; }
+  .roadmap > p { margin:0 0 14px; font-size:.9rem; color:var(--muted); }
+  .roadmap ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .roadmap li { display:flex; gap:12px; align-items:baseline; }
+  .roadmap .tag { flex:none; width:84px; text-align:center; font-size:.7rem; font-weight:600; padding:2px 0;
+                  border-radius:999px; border:1px solid currentColor; }
+  .roadmap .done { color:#15803d; } .roadmap .wip { color:#b45309; } .roadmap .plan { color:var(--muted); }
+  .roadmap .item { font-size:.9rem; line-height:1.45; }
+  .roadmap .item b { font-weight:600; }
+  .roadmap .item span { color:var(--muted); }
 </style>
 </head>
 <body>
@@ -42,9 +55,32 @@
 </div>
 <div id="chart"></div>
 <div id="tip"></div>
-<p class="hint">Hover your mouse over score line for raw stats. Hover your mouse over the bar at the top for a head-to-head comparison.
-The bar is colored the color of the gun that performs better at that range, and gray if it's a tie.</p>
-<p class="hint">Also, multi pellet guns are broken for now.</p>
+<p class="hint">Hover a score line for raw stats. Hover the bar at the top for a head-to-head comparison
+(bar color = whichever gun scores higher; gray = tie).</p>
+
+<section class="roadmap">
+  <h2>Roadmap</h2>
+  <ul>
+    <li><span class="tag done">Done</span>
+      <div class="item"><b>Score vs. range graph</b> <span>–Compare two guns across 0–300 studs, with raw stats on hover.</span></div></li>
+    <li><span class="tag done">Done</span>
+      <div class="item"><b>Head-to-head comparison</b> <span>–Hover the top bar to see which gun is better, worse or equal in each stat.</span></div></li>
+    <li><span class="tag wip">In progress</span>
+      <div class="item"><b>Support for guns besides assault rifles.</b> <span>–self explanatory</span></div></li>
+    <li><span class="tag wip">In progress</span>
+      <div class="item"><b>Methodology notes</b> <span>–Explaining how each category is scored and more of the backend calculations/weighting/scoring.</span></div></li>
+    <li><span class="tag wip">In progress</span>
+      <div class="item"><b>Better UI</b> <span>–The graph is fine (i think). However, I was working on a pretty-printed easy-to-read layout for STK (ex, need to hit 4 limbs for this to activate). Probably would require a different design than presenting everything on the graph.</span></div></li>
+    <li><span class="tag plan">Planned</span>
+      <div class="item"><b>Spread simulation for guns with multiple pellets.</b> <span>–Simulate the spread pattern to get accurate damage/expected TTK/STK results</span></div></li>
+    <li><span class="tag plan">Planned</span>
+      <div class="item"><b>Adjustable score weights</b> <span>–Let visitors choose how much TTK, handling, recoil and other stats count toward the score.</span></div></li>
+    <li><span class="tag plan">Planned</span>
+      <div class="item"><b>Multi-Gun Comparison</b> <span>–Compare more than two guns at once. (no upper bound yet)</span></div></li>
+    <li><span class="tag plan">Planned</span>
+      <div class="item"><b>Even Higher Layer of Abstraction</b> <span>–well, if it's too complicated</span></div></li>
+  </ul>
+</section>
 <p id="err"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
