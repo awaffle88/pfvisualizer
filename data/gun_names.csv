@@ -192,7 +192,7 @@ spas12,SPAS-12,primary,Shotgun,120
 dt11,DT11,primary,Shotgun,133
 usas12,USAS-12,primary,Shotgun,180
 intervention,Intervention,primary,Sniper Rifle,0
-model_700,Model 700,primary,Sniper Rifle,12
+model_700,Model 700,primary,Sniper Rifle,0
 cs_lr3,CS/LR-3,primary,Sniper Rifle,26
 aws,AWS,primary,Sniper Rifle,41
 bfg_50,BFG 50,primary,Sniper Rifle,65

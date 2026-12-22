@@ -60,7 +60,7 @@ shak12,,
 mk17_ultralight,,
 rm_277,,
 c25,,
-m4a1,,
+m4a1,8.5,3.5
 g36k,,
 m4,,
 l22,,
@@ -94,7 +94,7 @@ can_cannon,,
 pkp_bychok,2.5,
 mts569,,
 qbu88,,
-mk11,,
+mk11,9,3
 sks,,
 sl8,,
 dragunov_svu,,
@@ -114,7 +114,7 @@ m28_gdmr,,
 mk12_spr,,
 colt_lmg,,
 m249_saw,,
-m60,,
+m60,7,1
 aug_hbar,,
 mg36,,
 rpk12,,
@@ -162,7 +162,7 @@ k7,,
 aks74u,,
 ppsh41,,
 fal_para_shorty,,
-vector,,
+vector,6.5,4
 bizon,,
 mp40,,
 x95_smg,,
@@ -176,7 +176,7 @@ luty,2.5,
 m416c,,
 rattler,,
 famas_commando,,
-ksg_12,,
+ksg_12,9,3.5
 model_870,,
 dbv12,,
 m37_12g,,
@@ -191,7 +191,7 @@ spas12,,
 dt11,,
 usas12,,
 intervention,,1
-model_700,,3
+model_700,10,3
 cs_lr3,,3.5
 aws,,2
 bfg_50,,2.5
