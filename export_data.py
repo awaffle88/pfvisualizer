@@ -15,6 +15,7 @@ import score_calculator as scorer
 X_MAX = 300
 GUN_IDS = None  # None = every gun in gun_names; or e.g. ["ak12", "g11k2"]
 OUT = Path(__file__).parent / "docs" / "data.json"
+CATEGORY_COLUMN = "category"  # column name in gun_names.csv that holds the weapon category
 
 
 def num(v, nd=4):
@@ -34,6 +35,17 @@ def stk_inputs(data: dict, gid):
     """
     info = data_loader.get_gun_info(data, gid)
     return info["damage_ranges"], info["multis"]
+
+
+def clean_category(gun) -> "str | None":
+    """Category text from the gun row, or None if missing / blank / NaN."""
+    v = gun.get(CATEGORY_COLUMN)
+    if v is None:
+        return None
+    if isinstance(v, float) and math.isnan(v):
+        return None
+    v = str(v).strip()
+    return v if v and v.lower() not in ("nan", "none") else None
 
 
 def export_gun(data: dict, gun: dict) -> dict:
@@ -58,7 +70,7 @@ def export_gun(data: dict, gun: dict) -> dict:
     return {
         "id": gid,
         "name": gun.get("gun_name", gid),
-        "category": gun.get("category"),
+        "category": clean_category(gun),
         "stk_lowest": calculator.lowest_stk(ranges, multis),
         "stk_highest": calculator.highest_stk(ranges, multis),
         "score": score,
@@ -79,6 +91,11 @@ def main():
             print(f"ok    {gid}")
         except Exception as e:  # e.g. guns the scorer can't handle yet
             print(f"SKIP  {gid}: {type(e).__name__}: {e}")
+
+    missing = [g["id"] for g in guns if not g["category"]]
+    if missing:
+        print(f"\nWARNING: {len(missing)} gun(s) have no '{CATEGORY_COLUMN}' value "
+              f"(shown as Uncategorized): {', '.join(map(str, missing))}")
 
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "w") as f:

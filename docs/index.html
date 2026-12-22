@@ -26,6 +26,7 @@
                  letter-spacing:.06em; text-transform:uppercase; color:var(--c); }
   .panel select { font-size:1rem; padding:8px; width:100%; min-width:0; background:var(--bg); color:var(--fg);
                   border:2px solid var(--c); border-radius:6px; }
+  .panel label + label { margin-top:12px; }
   .panel .gname { margin-top:14px; font-size:1.35rem; font-weight:700; line-height:1.2; color:var(--c);
                   overflow-wrap:anywhere; }
   .panel .gname.none { font-size:1rem; font-weight:500; color:var(--muted); }
@@ -75,12 +76,14 @@
 </header>
 <div class="layout">
   <aside class="panel a">
-    <label>Gun A <select id="selA"></select></label>
+    <label>Select Gun A category: <select id="selCatA"></select></label>
+    <label>Select Gun: <select id="selA"></select></label>
     <div class="gname" id="nameA"></div>
   </aside>
   <div id="chart"></div>
   <aside class="panel b">
-    <label>Gun B <select id="selB"></select></label>
+    <label>Select Gun B category: <select id="selCatB"></select></label>
+    <label>Select Gun: <select id="selB"></select></label>
     <div class="gname" id="nameB"></div>
   </aside>
 </div>
@@ -230,6 +233,7 @@ function bindHover() {
 // ---- chart ---------------------------------------------------------------------
 function draw() {
   const A = byId[$('selA').value], B = byId[$('selB').value] || null;
+  if (!A) return;  // nothing selectable yet
   CUR = { A, B };
   $('nameA').textContent = A.name;
   const nb = $('nameB'); nb.textContent = B ? B.name : 'No gun selected'; nb.classList.toggle('none', !B);
@@ -275,24 +279,41 @@ function draw() {
   location.hash = `a=${A.id}` + (B ? `&b=${B.id}` : '');
 }
 
-function fillSelect(sel, withNone) {
-  sel.innerHTML = withNone ? '<option value="">(none)</option>' : '';
-  const groups = {};
-  DATA.guns.forEach(g => (groups[g.category || 'Guns'] ||= []).push(g));
-  for (const [cat, list] of Object.entries(groups)) {
-    const og = document.createElement('optgroup'); og.label = cat;
-    list.forEach(g => og.append(new Option(g.name, g.id)));
-    sel.append(og);
-  }
+// ---- category + gun selects ------------------------------------------------------
+const UNCAT = 'Uncategorized';
+let CATS = [];
+const catOf = g => (typeof g.category === 'string' && g.category.trim()) ? g.category.trim() : UNCAT;
+
+function fillGuns(selGun, cat, withNone, keep) {
+  selGun.innerHTML = withNone ? '<option value="">(none)</option>' : '';
+  DATA.guns.filter(g => catOf(g) === cat).forEach(g => selGun.append(new Option(g.name, g.id)));
+  const ids = [...selGun.options].map(o => o.value);
+  selGun.value = ids.includes(keep) ? keep : (selGun.options[withNone ? 1 : 0]?.value ?? '');
 }
 
-fetch('data.json').then(r => r.json()).then(d => {
+function setupPanel(side, withNone, gunId) {
+  const selCat = $('selCat' + side), selGun = $('sel' + side);
+  selCat.innerHTML = '';
+  CATS.forEach(c => selCat.append(new Option(c, c)));
+  selCat.value = byId[gunId] ? catOf(byId[gunId]) : CATS[0];
+  fillGuns(selGun, selCat.value, withNone, gunId);
+  selCat.onchange = () => { fillGuns(selGun, selCat.value, withNone); draw(); };
+  selGun.onchange = draw;
+}
+
+fetch('data.json').then(r => {
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}).then(d => {
+  if (!d || !Array.isArray(d.guns) || !d.guns.length) throw new Error('data.json contains no guns');
   DATA = d; d.guns.forEach(g => byId[g.id] = g);
-  fillSelect($('selA'), false); fillSelect($('selB'), true);
+  CATS = [...new Set(d.guns.map(catOf))]
+    .sort((a, b) => a === UNCAT ? 1 : b === UNCAT ? -1 : a.localeCompare(b));
   const p = new URLSearchParams(location.hash.slice(1));
-  $('selA').value = byId[p.get('a')] ? p.get('a') : d.guns[0].id;
-  $('selB').value = byId[p.get('b')] ? p.get('b') : (d.guns[1]?.id || '');
-  $('selA').onchange = $('selB').onchange = draw;
+  const aId = byId[p.get('a')] ? p.get('a') : d.guns[0].id;
+  const bId = byId[p.get('b')] ? p.get('b') : (p.has('a') ? '' : (d.guns[1]?.id || ''));
+  setupPanel('A', false, aId);
+  setupPanel('B', true, bId);
   draw();
 }).catch(e => {
   $('err').textContent = 'Could not load data.json (' + e.message + '). If you opened this file directly, ' +
