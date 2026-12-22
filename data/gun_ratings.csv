@@ -194,7 +194,7 @@ intervention,,1
 model_700,10,3
 cs_lr3,,3.5
 aws,,2
-bfg_50,,2.5
+bfg_50,10,2.5
 awm,,2
 trg42,,2.5
 mosin,,3.5
@@ -214,7 +214,7 @@ wa2000,,2
 timberwolf,,2
 ntw20,,0.5
 dsr50,,1.5
-vks,,3
+vks,10,3
 g17,,5
 m9,,5
 m1911a1,,5
