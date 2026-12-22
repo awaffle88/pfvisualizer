@@ -48,6 +48,14 @@ def clean_category(gun) -> "str | None":
     return v if v and v.lower() not in ("nan", "none") else None
 
 
+def stk_at(fn, ranges, multis, distance):
+    """fn is lowest_stk or highest_stk; None if STK is undefined at this range."""
+    try:
+        return fn(ranges, multis, distance=distance)
+    except ValueError:
+        return None
+
+
 def export_gun(data: dict, gun: dict) -> dict:
     gid = gun["gun_id"]
     ranges, multis = stk_inputs(data, gid)
@@ -61,6 +69,8 @@ def export_gun(data: dict, gun: dict) -> dict:
         raw = dict(res["raw_stats"])
         best, worst = raw.pop("ttk_bounds", (None, None))
         raw["best_ttk"], raw["worst_ttk"] = best, worst
+        raw["stk_lowest"] = stk_at(calculator.lowest_stk, ranges, multis, x)
+        raw["stk_highest"] = stk_at(calculator.highest_stk, ranges, multis, x)
         for k, v in raw.items():
             stats.setdefault(k, []).append(num(v))
         for k, v in res["categories"].items():
@@ -71,8 +81,6 @@ def export_gun(data: dict, gun: dict) -> dict:
         "id": gid,
         "name": gun.get("gun_name", gid),
         "category": clean_category(gun),
-        "stk_lowest": calculator.lowest_stk(ranges, multis),
-        "stk_highest": calculator.highest_stk(ranges, multis),
         "score": score,
         "stats": drop_empty(stats),
         "cats": drop_empty(cats),

@@ -68,32 +68,47 @@ def hit_profile(multis: dict) -> dict:
     return profile
 
 
-def lowest_stk(damage_ranges: pd.DataFrame, multis: dict,
-               max_health: int = DEFAULT_MAX_HEALTH) -> int:
-    """
-    Lowest theoretical STK across all ranges assuming maximum base damage
-    and all headshots.
-    """
+def _damage_bounds(damage_ranges: pd.DataFrame, distance: float | None = None):
+    """(max base damage, min base damage). At a given distance both are the damage at that range."""
     if damage_ranges.empty:
         raise ValueError("No damage ranges provided.")
-    best_damage = max(damage_ranges["damage_start"].max(), damage_ranges["damage_end"].max())
-    head_multi = hit_profile(multis)["H"]
-    return math.ceil(max_health / (best_damage * head_multi))
+    if distance is None:
+        hi = max(damage_ranges["damage_start"].max(), damage_ranges["damage_end"].max())
+        lo = min(damage_ranges["damage_start"].min(), damage_ranges["damage_end"].min())
+        return hi, lo
+    dmg = damage_at_range(damage_ranges, distance)
+    return dmg, dmg
+
+
+def lowest_stk(damage_ranges: pd.DataFrame, multis: dict,
+               max_health: int = DEFAULT_MAX_HEALTH,
+               distance: float | None = None) -> int:
+    """
+    Lowest theoretical STK (all headshots). If `distance` is given, evaluated at
+    that range; otherwise across all ranges using the maximum base damage.
+    """
+    best_damage, _ = _damage_bounds(damage_ranges, distance)
+    per_shot = best_damage * hit_profile(multis)["H"]
+    if per_shot <= 0:
+        raise ValueError("Non-positive damage; STK is undefined.")
+    return max(1, math.ceil((max_health - _EPS) / per_shot))
+
 
 def highest_stk(damage_ranges: pd.DataFrame, multis: dict,
-                max_health: int = DEFAULT_MAX_HEALTH) -> int:
+                max_health: int = DEFAULT_MAX_HEALTH,
+                distance: float | None = None) -> int:
     """
-    Highest theoretical STK across all ranges assuming minimum base damage
-    and every shot landing on the lowest-multiplier body part.
+    Highest theoretical STK (every shot on the lowest-multiplier body part). If
+    `distance` is given, evaluated at that range; otherwise across all ranges
+    using the minimum base damage.
     """
-    if damage_ranges.empty:
-        raise ValueError("No damage ranges provided.")
-    worst_damage = min(damage_ranges["damage_start"].min(), damage_ranges["damage_end"].min())
+    _, worst_damage = _damage_bounds(damage_ranges, distance)
     profile = hit_profile(multis)
     lowest_multi = min(profile[k] for k in ("H", "T", "L") if k in profile)
-    if worst_damage * lowest_multi <= 0:
+    per_shot = worst_damage * lowest_multi
+    if per_shot <= 0:
         raise ValueError("Non-positive damage; STK is undefined.")
-    return math.ceil(max_health / (worst_damage * lowest_multi))
+    return max(1, math.ceil((max_health - _EPS) / per_shot))
 
 
 def stk_at_range(damage: float, profile: dict, max_health: int = DEFAULT_MAX_HEALTH) -> dict:

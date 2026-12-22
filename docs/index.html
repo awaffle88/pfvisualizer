@@ -76,14 +76,14 @@
 </header>
 <div class="layout">
   <aside class="panel a">
-    <label>Select Gun A category: <select id="selCatA"></select></label>
-    <label>Select Gun: <select id="selA"></select></label>
+    <label>Select Gun A Category <select id="selCatA"></select></label>
+    <label>Gun A: <select id="selA"></select></label>
     <div class="gname" id="nameA"></div>
   </aside>
   <div id="chart"></div>
   <aside class="panel b">
-    <label>Select Gun B category: <select id="selCatB"></select></label>
-    <label>Select Gun: <select id="selB"></select></label>
+    <label>Select Gun B Category <select id="selCatB"></select></label>
+    <label>Gun B: <select id="selB"></select></label>
     <div class="gname" id="nameB"></div>
   </aside>
 </div>
@@ -154,7 +154,7 @@ let DATA, byId = {}, CUR = { A: null, B: null }, lastStud = null, bound = false;
 function rawRows(g, s) {
   const v = k => g.stats[k]?.[s];
   const j = (vals, fn) => vals.map(x => (x == null ? 'n/a' : fn(x))).join(' / ');
-  const stk = [v('expected_stk'), g.stk_lowest, g.stk_highest];
+  const stk = [v('expected_stk'), v('stk_lowest'), v('stk_highest')];
   return [
     ['RPM',                          j([v('rpm')], fmts.g)],
     ['Mag size',                     j([v('mag_size')], fmts.g)],
