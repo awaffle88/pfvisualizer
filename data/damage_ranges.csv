@@ -572,3 +572,17 @@ sass_308,r0,0,30,75,75,Initial Range
 sass_308,r1,30,145,75,70,Match
 thunder,r0,0,25,105,105,Initial Range
 thunder,r1,25,160,105,70,Match
+ak_107_test,r0,0,50,30,30,Initial Range
+ak_107_test,r1,50,135,30,20,Match
+ak_47_test,r0,0,45,44,44,Initial Range
+ak_47_test,r1,45,140,44,28,Match
+ak_74_test,r0,0,70,34,34,Initial Range
+ak_74_test,r1,70,150,34,23,Match
+ak_74m_test,r0,0,70,35,35,Initial Range
+ak_74m_test,r1,70,160,35,22,Match
+akmn_test,r0,0,50,42,42,Initial Range
+akmn_test,r1,50,130,42,30,Match
+mk47_test,r0,0,50,40,40,Initial Range
+mk47_test,r1,50,115,40,23,Match
+nl545_test,r0,0,100,37,37,Initial Range
+nl545_test,r1,100,200,37,24,Match
