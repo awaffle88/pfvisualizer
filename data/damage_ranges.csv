@@ -582,7 +582,9 @@ ak_74m_test,r0,0,70,35,35,Initial Range
 ak_74m_test,r1,70,160,35,22,Match
 akmn_test,r0,0,50,42,42,Initial Range
 akmn_test,r1,50,130,42,30,Match
-mk47_test,r0,0,50,40,40,Initial Range
-mk47_test,r1,50,115,40,23,Match
+mk47_test,r0,0,40,42,42,Initial Range
+mk47_test,r1,40,115,42,23,Match
 nl545_test,r0,0,100,37,37,Initial Range
 nl545_test,r1,100,200,37,24,Match
+adar_215_test,r0,0,105,34,34,Initial Range
+adar_215_test,r1,105,200,34,24,Match
